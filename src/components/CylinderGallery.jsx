@@ -83,14 +83,13 @@ function createCardTexture(item, index) {
     const dy = (height - drawH) / 2;
     ctx.drawImage(img, dx, dy, drawW, drawH);
 
-    // Subtle bottom editorial vignette + dish label
     const vig = ctx.createLinearGradient(0, height * 0.55, 0, height);
     vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vig.addColorStop(1, 'rgba(8, 10, 14, 0.78)');
+    vig.addColorStop(1, 'rgba(8, 10, 14, 0.8)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, height * 0.55, width, height * 0.45);
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
     ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(item.shortTitle || item.title, 26, height - 30);
 
@@ -100,7 +99,6 @@ function createCardTexture(item, index) {
 
     ctx.restore();
 
-    // Subtle border rim
     ctx.save();
     drawRoundedRectPath(ctx, 2, 2, width - 4, height - 4, radius);
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
@@ -122,48 +120,119 @@ function shortestAngleDiff(from, to) {
   return diff;
 }
 
-export default function CylinderGallery({ items, onSelectDish }) {
+export default function CylinderGallery({ items, onSelectDish, lenisRef }) {
   const stageRef = useRef(null);
   const canvasHostRef = useRef(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [autoSpin, setAutoSpin] = useState(true);
+  const featuredContentRef = useRef(null);
+  const counterRef = useRef(null);
+  const pinTriggerRef = useRef(null);
 
-  const rotationRef = useRef({
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [autoTour, setAutoTour] = useState(false);
+
+  const stepAngle = (Math.PI * 2) / items.length;
+  const totalSpanAngle = (items.length - 1) * stepAngle;
+
+  const spinRef = useRef({
+    scrollTarget: 0,
+    dragOffset: 0,
     current: 0,
-    target: 0,
     isDragging: false,
     lastX: 0,
     dragDistance: 0,
-    isHovered: false,
-    snapTimer: null,
   });
-
-  const autoSpinRef = useRef(autoSpin);
-  useEffect(() => {
-    autoSpinRef.current = autoSpin;
-  }, [autoSpin]);
 
   const scrollRevealRef = useRef({
-    scale: 0.62,
-    posY: -2.4,
-    rotX: -0.34,
-    introSpin: -1.15,
+    scale: 0.72,
+    posY: -2.0,
+    rotX: -0.26,
   });
 
-  // GSAP ScrollTrigger choreography for 3D Cylinder entry
+  const scrollToCardIndex = useCallback(
+    (targetIdx) => {
+      const clamped = Math.max(0, Math.min(items.length - 1, targetIdx));
+      const st = pinTriggerRef.current;
+      if (!st) return;
+      const ratio = items.length > 1 ? clamped / (items.length - 1) : 0;
+      const targetY = st.start + ratio * (st.end - st.start);
+      if (lenisRef?.current) {
+        lenisRef.current.scrollTo(targetY, { duration: 0.9 });
+      } else {
+        window.scrollTo({ top: targetY, behavior: 'smooth' });
+      }
+    },
+    [items.length, lenisRef]
+  );
+
+  const stepBy = useCallback(
+    (dir) => {
+      setAutoTour(false);
+      scrollToCardIndex(activeIndex + dir);
+    },
+    [activeIndex, scrollToCardIndex]
+  );
+
+  // Subtle GSAP micro-animation when switching dishes
+  useEffect(() => {
+    if (featuredContentRef.current) {
+      gsap.fromTo(
+        featuredContentRef.current,
+        { y: 10, opacity: 0.35 },
+        { y: 0, opacity: 1, duration: 0.32, ease: 'power2.out' }
+      );
+    }
+    if (counterRef.current) {
+      gsap.fromTo(
+        counterRef.current,
+        { y: 6, opacity: 0.45 },
+        { y: 0, opacity: 1, duration: 0.25, ease: 'power2.out' }
+      );
+    }
+  }, [activeIndex]);
+
+  // Optional Auto-Tour (smoothly scrolls down through the pinned gallery)
+  useEffect(() => {
+    if (!autoTour) return undefined;
+    const interval = setInterval(() => {
+      const st = pinTriggerRef.current;
+      if (!st) return;
+      const currentY = window.scrollY;
+      if (currentY < st.start - 10) {
+        if (lenisRef?.current) {
+          lenisRef.current.scrollTo(st.start + 40, { duration: 0.8 });
+        }
+        return;
+      }
+      if (currentY >= st.end - 12) {
+        setAutoTour(false);
+        return;
+      }
+      const nextY = Math.min(st.end, currentY + 190);
+      if (lenisRef?.current) {
+        lenisRef.current.scrollTo(nextY, { duration: 0.85 });
+      } else {
+        window.scrollTo({ top: nextY, behavior: 'smooth' });
+      }
+    }, 950);
+
+    return () => clearInterval(interval);
+  }, [autoTour, lenisRef]);
+
+  // GSAP ScrollTrigger Pin + Full 1->18 Scrubbed Rotation + Entrance Reveal
   useEffect(() => {
     const ctx = gsap.context(() => {
+      // 1. Entrance choreography as user approaches #gallery
       gsap.to(scrollRevealRef.current, {
         scale: 1,
         posY: -0.72,
         rotX: 0,
-        introSpin: 0,
         ease: 'power3.out',
         scrollTrigger: {
           trigger: stageRef.current,
-          start: 'top 90%',
-          end: 'top 18%',
-          scrub: 1.05,
+          start: 'top 92%',
+          end: 'top 6%',
+          scrub: 0.9,
         },
       });
 
@@ -173,9 +242,9 @@ export default function CylinderGallery({ items, onSelectDish }) {
         ease: 'power3.out',
         scrollTrigger: {
           trigger: stageRef.current,
-          start: 'top 80%',
-          end: 'top 25%',
-          scrub: 0.9,
+          start: 'top 82%',
+          end: 'top 15%',
+          scrub: 0.85,
         },
       });
 
@@ -185,65 +254,66 @@ export default function CylinderGallery({ items, onSelectDish }) {
         ease: 'power3.out',
         scrollTrigger: {
           trigger: stageRef.current,
-          start: 'top 80%',
-          end: 'top 25%',
-          scrub: 0.9,
+          start: 'top 82%',
+          end: 'top 15%',
+          scrub: 0.85,
         },
       });
 
       gsap.from('.featured-card-wrapper', {
-        y: 55,
-        scale: 0.86,
+        y: 48,
+        scale: 0.88,
         opacity: 0,
         ease: 'power3.out',
         scrollTrigger: {
           trigger: stageRef.current,
-          start: 'top 78%',
-          end: 'top 22%',
-          scrub: 1.0,
+          start: 'top 80%',
+          end: 'top 12%',
+          scrub: 0.9,
         },
       });
 
       gsap.from('.hero-bottom-hud', {
-        y: 30,
+        y: 26,
         opacity: 0,
-        duration: 0.7,
+        duration: 0.65,
         ease: 'power3.out',
         scrollTrigger: {
           trigger: stageRef.current,
-          start: 'top 55%',
+          start: 'top 60%',
           toggleActions: 'play none none reverse',
+        },
+      });
+
+      // 2. Pinned Scrubbed 3D Rotation: scroll from card 1 -> card 18 before next section appears
+      pinTriggerRef.current = ScrollTrigger.create({
+        trigger: stageRef.current,
+        start: 'top top',
+        end: () => `+=${Math.max(items.length * 190, 2800)}`,
+        pin: true,
+        pinSpacing: true,
+        anticipatePin: 1,
+        scrub: 0.85,
+        onUpdate: (self) => {
+          spinRef.current.scrollTarget = -self.progress * totalSpanAngle;
+          setScrollProgress(self.progress);
         },
       });
     }, stageRef);
 
-    return () => ctx.revert();
-  }, []);
+    return () => {
+      pinTriggerRef.current = null;
+      ctx.revert();
+    };
+  }, [items.length, totalSpanAngle]);
 
-  const stepAngle = (Math.PI * 2) / items.length;
-
-  const rotateToIndex = useCallback(
-    (index) => {
-      const targetAngleForIndex = -index * stepAngle;
-      const cur = rotationRef.current.target;
-      const delta = shortestAngleDiff(cur, targetAngleForIndex);
-      rotationRef.current.target = cur + delta;
-    },
-    [stepAngle]
-  );
-
-  const stepBy = useCallback(
-    (dir) => {
-      const currentSnap = Math.round(-rotationRef.current.target / stepAngle);
-      const next = currentSnap + dir;
-      rotationRef.current.target = -next * stepAngle;
-    },
-    [stepAngle]
-  );
-
-  // Keyboard Left/Right support
+  // Keyboard Left/Right support while viewing gallery
   useEffect(() => {
     const onKeyDown = (e) => {
+      const st = pinTriggerRef.current;
+      if (!st) return;
+      const inGallery = window.scrollY >= st.start - 150 && window.scrollY <= st.end + 150;
+      if (!inGallery) return;
       if (e.key === 'ArrowRight') stepBy(1);
       if (e.key === 'ArrowLeft') stepBy(-1);
     };
@@ -251,6 +321,7 @@ export default function CylinderGallery({ items, onSelectDish }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [stepBy]);
 
+  // Three.js WebGL Cylinder Ring
   useEffect(() => {
     const host = canvasHostRef.current;
     if (!host) return undefined;
@@ -267,7 +338,6 @@ export default function CylinderGallery({ items, onSelectDish }) {
       const w = host.clientWidth;
       const h = Math.max(host.clientHeight, 1);
       camera.aspect = w / h;
-      // Pull camera back slightly on narrower screens so entire ring stays visible
       const aspectFactor = w < 768 ? 15.2 : w < 1100 ? 13.0 : 11.8;
       camera.position.set(0, 2.35, aspectFactor);
       camera.lookAt(0, -0.62, 0);
@@ -321,40 +391,34 @@ export default function CylinderGallery({ items, onSelectDish }) {
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
-    const scheduleSnap = () => {
-      if (rotationRef.current.snapTimer) {
-        clearTimeout(rotationRef.current.snapTimer);
-      }
-      rotationRef.current.snapTimer = setTimeout(() => {
-        if (!rotationRef.current.isDragging) {
-          const snappedIndex = Math.round(-rotationRef.current.target / stepAngle);
-          rotationRef.current.target = -snappedIndex * stepAngle;
-        }
-      }, 220);
-    };
+    let mouseTiltX = 0;
+    let mouseTiltY = 0;
+    let targetTiltX = 0;
+    let targetTiltY = 0;
 
     const onPointerDown = (e) => {
-      rotationRef.current.isDragging = true;
-      rotationRef.current.lastX = e.clientX;
-      rotationRef.current.dragDistance = 0;
-      if (rotationRef.current.snapTimer) {
-        clearTimeout(rotationRef.current.snapTimer);
-      }
+      setAutoTour(false);
+      spinRef.current.isDragging = true;
+      spinRef.current.lastX = e.clientX;
+      spinRef.current.dragDistance = 0;
     };
 
     const onPointerMove = (e) => {
-      if (!rotationRef.current.isDragging) return;
-      const dx = e.clientX - rotationRef.current.lastX;
-      rotationRef.current.lastX = e.clientX;
-      rotationRef.current.dragDistance += Math.abs(dx);
-      rotationRef.current.target += dx * 0.0052;
+      targetTiltX = (e.clientX / window.innerWidth - 0.5) * 0.14;
+      targetTiltY = (e.clientY / window.innerHeight - 0.5) * 0.07;
+
+      if (!spinRef.current.isDragging) return;
+      const dx = e.clientX - spinRef.current.lastX;
+      spinRef.current.lastX = e.clientX;
+      spinRef.current.dragDistance += Math.abs(dx);
+      spinRef.current.dragOffset += dx * 0.0046;
     };
 
     const onPointerUp = (e) => {
-      if (!rotationRef.current.isDragging) return;
-      rotationRef.current.isDragging = false;
+      if (!spinRef.current.isDragging) return;
+      spinRef.current.isDragging = false;
 
-      if (rotationRef.current.dragDistance < 6) {
+      if (spinRef.current.dragDistance < 6) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -362,23 +426,14 @@ export default function CylinderGallery({ items, onSelectDish }) {
         const hits = raycaster.intersectObjects(cardMeshes, false);
         if (hits.length > 0) {
           const hitIndex = hits[0].object.userData.index;
-          rotateToIndex(hitIndex);
-          return;
+          scrollToCardIndex(hitIndex);
         }
-      }
-      scheduleSnap();
-    };
-
-    const onWheel = (e) => {
-      // Allow normal vertical page scrolling; spin on horizontal trackpad swipe or Shift+Wheel
-      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-        e.preventDefault();
-        rotationRef.current.target -= e.deltaX * 0.0022;
-        scheduleSnap();
-      } else if (e.shiftKey) {
-        e.preventDefault();
-        rotationRef.current.target -= e.deltaY * 0.0022;
-        scheduleSnap();
+      } else {
+        // Snap scroll cleanly to whichever card was dragged closest to front
+        const totalRot = spinRef.current.scrollTarget + spinRef.current.dragOffset;
+        const approxIndex = Math.round(-totalRot / stepAngle);
+        const wrapped = ((approxIndex % items.length) + items.length) % items.length;
+        scrollToCardIndex(wrapped);
       }
     };
 
@@ -389,13 +444,9 @@ export default function CylinderGallery({ items, onSelectDish }) {
     };
 
     const dom = renderer.domElement;
-    const stageEl = stageRef.current;
     dom.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
-    if (stageEl) {
-      stageEl.addEventListener('wheel', onWheel, { passive: false });
-    }
     window.addEventListener('resize', onResize);
 
     let animId = 0;
@@ -404,33 +455,39 @@ export default function CylinderGallery({ items, onSelectDish }) {
     const animate = () => {
       animId = requestAnimationFrame(animate);
 
-      const state = rotationRef.current;
+      const spin = spinRef.current;
       const reveal = scrollRevealRef.current;
-      if (autoSpinRef.current && !state.isDragging && !state.isHovered) {
-        state.target -= 0.0018;
+
+      if (!spin.isDragging) {
+        spin.dragOffset *= 0.88;
       }
 
-      state.current += (state.target - state.current) * 0.1;
-      ringGroup.rotation.y = state.current + reveal.introSpin;
-      ringGroup.rotation.x = reveal.rotX;
+      mouseTiltX += (targetTiltX - mouseTiltX) * 0.06;
+      mouseTiltY += (targetTiltY - mouseTiltY) * 0.06;
+
+      const targetAngle = spin.scrollTarget + spin.dragOffset;
+      spin.current += (targetAngle - spin.current) * 0.12;
+
+      ringGroup.rotation.y = spin.current + mouseTiltX * 0.28;
+      ringGroup.rotation.x = reveal.rotX + mouseTiltY * 0.55;
+      ringGroup.position.x = mouseTiltX * 0.3;
       ringGroup.position.y = reveal.posY;
       ringGroup.scale.setScalar(reveal.scale);
 
-      // Determine front-most card & apply subtle lift
       let closestIdx = 0;
       let smallestAngle = Infinity;
 
       cardMeshes.forEach((mesh, idx) => {
-        const worldAngle = shortestAngleDiff(0, mesh.userData.baseAngle + state.current);
+        const worldAngle = shortestAngleDiff(0, mesh.userData.baseAngle + spin.current);
         const absAngle = Math.abs(worldAngle);
         if (absAngle < smallestAngle) {
           smallestAngle = absAngle;
           closestIdx = idx;
         }
         const focusWeight = Math.max(0, 1 - absAngle / 0.65);
-        const targetScale = 1 + focusWeight * 0.075;
+        const targetScale = 1 + focusWeight * 0.085;
         mesh.scale.setScalar(targetScale);
-        mesh.position.y = focusWeight * 0.09;
+        mesh.position.y = focusWeight * 0.11;
       });
 
       if (closestIdx !== lastReportedIndex) {
@@ -445,15 +502,9 @@ export default function CylinderGallery({ items, onSelectDish }) {
 
     return () => {
       cancelAnimationFrame(animId);
-      if (rotationRef.current.snapTimer) {
-        clearTimeout(rotationRef.current.snapTimer);
-      }
       dom.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
-      if (stageEl) {
-        stageEl.removeEventListener('wheel', onWheel);
-      }
       window.removeEventListener('resize', onResize);
       sharedGeom.dispose();
       textures.forEach((t) => t.dispose());
@@ -463,23 +514,41 @@ export default function CylinderGallery({ items, onSelectDish }) {
         host.removeChild(dom);
       }
     };
-  }, [items, stepAngle, rotateToIndex]);
+  }, [items, stepAngle, scrollToCardIndex]);
 
   const activeDish = items[activeIndex] || items[0];
-  const progressPct = ((activeIndex + 1) / items.length) * 100;
+  const progressPct = Math.max(
+    (1 / items.length) * 100,
+    Math.min(100, scrollProgress * 100 || ((activeIndex + 1) / items.length) * 100)
+  );
+  const atEnd = activeIndex >= items.length - 1;
+
+  const handleContinueToMenu = () => {
+    setAutoTour(false);
+    const st = pinTriggerRef.current;
+    const menuEl = document.getElementById('menu');
+    if (st && !atEnd) {
+      // Scroll one step forward or straight past pin
+      const targetY = st.end + 80;
+      if (lenisRef?.current) {
+        lenisRef.current.scrollTo(targetY, { duration: 1.1 });
+      } else {
+        window.scrollTo({ top: targetY, behavior: 'smooth' });
+      }
+    } else if (menuEl) {
+      if (lenisRef?.current) {
+        lenisRef.current.scrollTo(menuEl, { duration: 1.1 });
+      } else {
+        menuEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  };
 
   return (
-    <section
-      id="gallery"
-      ref={stageRef}
-      className="hero-stage"
-      onMouseEnter={() => {
-        rotationRef.current.isHovered = true;
-      }}
-      onMouseLeave={() => {
-        rotationRef.current.isHovered = false;
-      }}
-    >
+    <section id="gallery" ref={stageRef} className="hero-stage">
+      {/* Subtle Ambient Stage Halo */}
+      <div className="cylinder-stage-glow" aria-hidden="true" />
+
       {/* Background Editorial Typography */}
       <div className="hero-word-left" aria-hidden="true">
         <span className="solid-dark">Flav</span>
@@ -508,7 +577,7 @@ export default function CylinderGallery({ items, onSelectDish }) {
           alt={activeDish.title}
           className="featured-card-img"
         />
-        <div className="featured-card-overlay">
+        <div ref={featuredContentRef} className="featured-card-overlay">
           <div className="featured-badge-row">
             <span className="featured-category">{activeDish.category}</span>
             <span className="featured-price">{activeDish.price}</span>
@@ -527,15 +596,21 @@ export default function CylinderGallery({ items, onSelectDish }) {
       {/* Three.js 3D Cylinder Ring Canvas */}
       <div ref={canvasHostRef} className="three-canvas-host" />
 
-      {/* Bottom HUD matching reference screenshot */}
+      {/* Bottom HUD */}
       <div className="hero-bottom-hud">
         <div className="hud-top-row">
           <div className="counter-block">
-            <span className="counter-current">{String(activeIndex + 1).padStart(2, '0')}</span>
+            <span ref={counterRef} className="counter-current">
+              {String(activeIndex + 1).padStart(2, '0')}
+            </span>
             <span className="counter-total">/ {items.length}</span>
             <div className="counter-dish-meta">
               <span className="counter-dish-name">{activeDish.title}</span>
-              <span className="counter-dish-sub">Drag 3D ring, click any card, or use arrows</span>
+              <span className="counter-dish-sub">
+                {atEnd
+                  ? 'All 18 creations viewed · Keep scrolling for Menu'
+                  : 'Keep scrolling to rotate 3D ring · Click any card'}
+              </span>
             </div>
           </div>
 
@@ -544,23 +619,25 @@ export default function CylinderGallery({ items, onSelectDish }) {
               type="button"
               className="hud-arrow-btn"
               onClick={() => stepBy(-1)}
+              disabled={activeIndex <= 0}
               aria-label="Previous dish"
             >
               <ChevronLeft size={18} />
             </button>
             <button
               type="button"
-              className="hud-arrow-btn"
-              onClick={() => setAutoSpin((prev) => !prev)}
-              aria-label={autoSpin ? 'Pause auto rotation' : 'Resume auto rotation'}
-              title={autoSpin ? 'Pause Auto-Rotate' : 'Auto-Rotate'}
+              className={`hud-arrow-btn ${autoTour ? 'is-playing' : ''}`}
+              onClick={() => setAutoTour((prev) => !prev)}
+              aria-label={autoTour ? 'Pause guided tour' : 'Start guided scroll tour'}
+              title={autoTour ? 'Pause Guided Tour' : 'Auto-Tour All 18 Dishes'}
             >
-              {autoSpin ? <Pause size={15} /> : <Play size={15} />}
+              {autoTour ? <Pause size={15} /> : <Play size={15} />}
             </button>
             <button
               type="button"
               className="hud-arrow-btn"
               onClick={() => stepBy(1)}
+              disabled={activeIndex >= items.length - 1}
               aria-label="Next dish"
             >
               <ChevronRight size={18} />
@@ -570,13 +647,10 @@ export default function CylinderGallery({ items, onSelectDish }) {
           <button
             type="button"
             className="scroll-indicator"
-            onClick={() => {
-              const menuEl = document.getElementById('menu');
-              if (menuEl) menuEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }}
-            title="Scroll to Signature Menu"
+            onClick={handleContinueToMenu}
+            title={atEnd ? 'Continue to Signature Menu' : 'Skip to Signature Menu'}
           >
-            <span>MENU</span>
+            <span>{atEnd ? 'MENU' : 'SCROLL'}</span>
             <ChevronDown size={16} className="scroll-chevron" />
           </button>
         </div>

@@ -7,6 +7,23 @@ gsap.registerPlugin(ScrollTrigger);
 
 const CATEGORIES = ['All', 'Mains', 'Pasta', 'Seafood', 'Cocktails', 'Desserts', 'Ambiance'];
 
+function handle3DCardMove(e) {
+  const card = e.currentTarget;
+  const rect = card.getBoundingClientRect();
+  const x = (e.clientX - rect.left) / rect.width;
+  const y = (e.clientY - rect.top) / rect.height;
+  const rotateY = (x - 0.5) * 11;
+  const rotateX = (0.5 - y) * 10;
+  card.style.setProperty('--mx', `${x * 100}%`);
+  card.style.setProperty('--my', `${y * 100}%`);
+  card.style.transform = `perspective(900px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-5px)`;
+}
+
+function handle3DCardLeave(e) {
+  const card = e.currentTarget;
+  card.style.transform = 'perspective(900px) rotateX(0deg) rotateY(0deg) translateY(0px)';
+}
+
 export function StorySection({ onOpenReserve, onExploreGallery }) {
   const storyRef = useRef(null);
 
@@ -43,7 +60,7 @@ export function StorySection({ onOpenReserve, onExploreGallery }) {
 
   return (
     <section id="story" ref={storyRef} className="story-wrapper">
-      <div className="story-grid">
+      <div className="story-grid tilt-glass-panel">
         <div className="story-copy-anim">
           <div className="section-kicker">Our Culinary Philosophy</div>
           <h2 className="section-heading" style={{ marginBottom: 14 }}>
@@ -89,11 +106,13 @@ export function StorySection({ onOpenReserve, onExploreGallery }) {
           </div>
         </div>
 
-        <img
-          src="/images/restaurant-interior.jpg"
-          alt="Aurelia Bistro Dining Room"
-          className="story-image"
-        />
+        <div className="story-image-frame">
+          <img
+            src="/images/restaurant-interior.jpg"
+            alt="Aurelia Bistro Dining Room"
+            className="story-image"
+          />
+        </div>
       </div>
     </section>
   );
@@ -130,6 +149,7 @@ export function MenuAndContactSections({ items, onSelectDish }) {
         duration: 0.65,
         stagger: 0.1,
         ease: 'power3.out',
+        clearProps: 'transform',
         scrollTrigger: {
           trigger: '#contact',
           start: 'top 85%',
@@ -167,7 +187,13 @@ export function MenuAndContactSections({ items, onSelectDish }) {
 
         <div className="menu-grid">
           {filtered.map((item) => (
-            <article key={item.id} className="menu-card" onClick={() => onSelectDish(item)}>
+            <article
+              key={item.id}
+              className="menu-card tilt-3d-card"
+              onClick={() => onSelectDish(item)}
+              onMouseMove={handle3DCardMove}
+              onMouseLeave={handle3DCardLeave}
+            >
               <div className="menu-card-img-wrap">
                 <img src={item.image} alt={item.title} loading="lazy" />
                 <span className="menu-card-tag">{item.category}</span>
@@ -195,7 +221,9 @@ export function MenuAndContactSections({ items, onSelectDish }) {
         }}
       >
         <div
-          className="contact-info-card"
+          className="contact-info-card tilt-3d-card"
+          onMouseMove={handle3DCardMove}
+          onMouseLeave={handle3DCardLeave}
           style={{
             padding: 24,
             borderRadius: 18,
@@ -211,7 +239,9 @@ export function MenuAndContactSections({ items, onSelectDish }) {
         </div>
 
         <div
-          className="contact-info-card"
+          className="contact-info-card tilt-3d-card"
+          onMouseMove={handle3DCardMove}
+          onMouseLeave={handle3DCardLeave}
           style={{
             padding: 24,
             borderRadius: 18,
@@ -227,7 +257,9 @@ export function MenuAndContactSections({ items, onSelectDish }) {
         </div>
 
         <div
-          className="contact-info-card"
+          className="contact-info-card tilt-3d-card"
+          onMouseMove={handle3DCardMove}
+          onMouseLeave={handle3DCardLeave}
           style={{
             padding: 24,
             borderRadius: 18,

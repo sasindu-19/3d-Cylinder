@@ -17,6 +17,7 @@ const SECTION_IDS = ['hero', 'story', 'gallery', 'menu', 'contact'];
 
 export default function App() {
   const [activeSection, setActiveSection] = useState('hero');
+  const [isScrolled, setIsScrolled] = useState(false);
   const [selectedDish, setSelectedDish] = useState(null);
   const [reserveOpen, setReserveOpen] = useState(false);
   const [reserveDish, setReserveDish] = useState(null);
@@ -33,12 +34,15 @@ export default function App() {
       duration: 1.25,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
-      wheelMultiplier: 0.95,
+      wheelMultiplier: 0.9,
       touchMultiplier: 1.6,
     });
     lenisRef.current = lenis;
 
-    lenis.on('scroll', ScrollTrigger.update);
+    lenis.on('scroll', (e) => {
+      ScrollTrigger.update();
+      setIsScrolled(e.scroll > 40);
+    });
 
     const tick = (time) => {
       lenis.raf(time * 1000);
@@ -46,7 +50,12 @@ export default function App() {
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
+    const refreshId = setTimeout(() => {
+      ScrollTrigger.refresh();
+    }, 250);
+
     return () => {
+      clearTimeout(refreshId);
       gsap.ticker.remove(tick);
       lenis.destroy();
       lenisRef.current = null;
@@ -72,7 +81,7 @@ export default function App() {
           }
         });
       },
-      { rootMargin: '-40% 0px -45% 0px', threshold: 0.05 }
+      { rootMargin: '-38% 0px -45% 0px', threshold: 0.05 }
     );
 
     SECTION_IDS.forEach((id) => {
@@ -86,10 +95,12 @@ export default function App() {
   const handleNavigate = useCallback((sectionId) => {
     setActiveSection(sectionId);
     const el = document.getElementById(sectionId);
-    if (el && lenisRef.current) {
-      lenisRef.current.scrollTo(el, { duration: 1.3 });
-    } else if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!el) return;
+    const targetY = el.getBoundingClientRect().top + window.scrollY;
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(targetY, { duration: 1.35 });
+    } else {
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
     }
   }, []);
 
@@ -109,18 +120,18 @@ export default function App() {
     <div className="app-shell">
       <Navbar
         activeSection={activeSection}
+        scrolled={isScrolled}
         onNavigate={handleNavigate}
         onOpenReserve={() => handleOpenReserve(null)}
         theme={theme}
         onCycleTheme={handleCycleTheme}
       />
 
-      {/* 1. Modern Three.js + GSAP Hero Section */}
+      {/* 1. Modern Antigravity-Inspired Three.js + GSAP Hero Section */}
       <HeroThree
         theme={theme}
         onExploreGallery={() => handleNavigate('gallery')}
         onOpenReserve={() => handleOpenReserve(null)}
-        onInspectFeatured={() => setSelectedDish(RESTAURANT_ITEMS[0])}
       />
 
       {/* 2. Culinary Story Section */}
@@ -129,10 +140,11 @@ export default function App() {
         onExploreGallery={() => handleNavigate('gallery')}
       />
 
-      {/* 3. Interactive 3D Cylinder Gallery (Scroll-Animated in Middle of Site) */}
+      {/* 3. Interactive 3D Cylinder Gallery (Pinned Scroll 1 -> 18 in Middle of Site) */}
       <CylinderGallery
         items={RESTAURANT_ITEMS}
         onSelectDish={(dish) => setSelectedDish(dish)}
+        lenisRef={lenisRef}
       />
 
       {/* 4. Signature Menu & Contact Sections */}

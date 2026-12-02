@@ -15,12 +15,19 @@ const THEMES = [
   { id: 'midnight', label: 'Night', icon: Moon },
 ];
 
-export default function Navbar({ activeSection, onNavigate, onOpenReserve, theme, onCycleTheme }) {
+export default function Navbar({
+  activeSection,
+  scrolled,
+  onNavigate,
+  onOpenReserve,
+  theme,
+  onCycleTheme,
+}) {
   const currentTheme = THEMES.find((t) => t.id === theme) || THEMES[0];
   const ThemeIcon = currentTheme.icon;
 
   return (
-    <header className="top-navbar">
+    <header className={`top-navbar ${scrolled ? 'is-scrolled' : ''}`}>
       <button
         type="button"
         className="brand-pill"
