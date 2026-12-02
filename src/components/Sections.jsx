@@ -1,13 +1,50 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { MapPin, Phone, Clock, CalendarCheck, ArrowDown } from 'lucide-react';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const CATEGORIES = ['All', 'Mains', 'Pasta', 'Seafood', 'Cocktails', 'Desserts', 'Ambiance'];
 
 export function StorySection({ onOpenReserve, onExploreGallery }) {
+  const storyRef = useRef(null);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.from('.story-copy-anim', {
+        y: 42,
+        opacity: 0,
+        duration: 0.9,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: storyRef.current,
+          start: 'top 78%',
+          toggleActions: 'play none none reverse',
+        },
+      });
+
+      gsap.from('.story-image', {
+        scale: 0.9,
+        y: 35,
+        opacity: 0,
+        duration: 1.0,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: storyRef.current,
+          start: 'top 78%',
+          toggleActions: 'play none none reverse',
+        },
+      });
+    }, storyRef);
+
+    return () => ctx.revert();
+  }, []);
+
   return (
-    <section id="story" className="story-wrapper">
+    <section id="story" ref={storyRef} className="story-wrapper">
       <div className="story-grid">
-        <div>
+        <div className="story-copy-anim">
           <div className="section-kicker">Our Culinary Philosophy</div>
           <h2 className="section-heading" style={{ marginBottom: 14 }}>
             Wood-Fired Heritage Meets Modern Artistry
@@ -21,8 +58,8 @@ export function StorySection({ onOpenReserve, onExploreGallery }) {
             }}
           >
             Every plate at Aurelia Bistro celebrates seasonal harvests, dry-aged cuts, and
-            hand-rolled pasta finished over glowing white oak embers. Explore our interactive
-            3D culinary gallery below before reserving your evening table.
+            hand-rolled pasta finished over glowing white oak embers. Scroll into our 3D
+            culinary carousel below to explore signature dishes from every angle.
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
@@ -64,14 +101,48 @@ export function StorySection({ onOpenReserve, onExploreGallery }) {
 
 export function MenuAndContactSections({ items, onSelectDish }) {
   const [selectedCat, setSelectedCat] = useState('All');
+  const mainRef = useRef(null);
 
   const filtered =
     selectedCat === 'All'
       ? items.slice(0, 9)
       : items.filter((item) => item.category === selectedCat);
 
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.from('.menu-card', {
+        y: 36,
+        opacity: 0,
+        duration: 0.65,
+        stagger: 0.06,
+        ease: 'power3.out',
+        clearProps: 'transform',
+        scrollTrigger: {
+          trigger: '.menu-grid',
+          start: 'top 82%',
+          toggleActions: 'play none none none',
+        },
+      });
+
+      gsap.from('.contact-info-card', {
+        y: 28,
+        opacity: 0,
+        duration: 0.65,
+        stagger: 0.1,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: '#contact',
+          start: 'top 85%',
+          toggleActions: 'play none none reverse',
+        },
+      });
+    }, mainRef);
+
+    return () => ctx.revert();
+  }, [selectedCat]);
+
   return (
-    <main className="content-sections">
+    <main ref={mainRef} className="content-sections">
       {/* Signature Menu Section */}
       <section id="menu">
         <div className="section-header">
@@ -124,6 +195,7 @@ export function MenuAndContactSections({ items, onSelectDish }) {
         }}
       >
         <div
+          className="contact-info-card"
           style={{
             padding: 24,
             borderRadius: 18,
@@ -139,6 +211,7 @@ export function MenuAndContactSections({ items, onSelectDish }) {
         </div>
 
         <div
+          className="contact-info-card"
           style={{
             padding: 24,
             borderRadius: 18,
@@ -154,6 +227,7 @@ export function MenuAndContactSections({ items, onSelectDish }) {
         </div>
 
         <div
+          className="contact-info-card"
           style={{
             padding: 24,
             borderRadius: 18,
@@ -170,7 +244,7 @@ export function MenuAndContactSections({ items, onSelectDish }) {
       </section>
 
       <footer className="footer-bar">
-        Aurelia Bistro · Three.js Hero + 3D Cylinder Showcase Prototype (React + Vite)
+        Aurelia Bistro · Three.js + GSAP + Lenis Smooth Scroll Showcase (React + Vite)
       </footer>
     </main>
   );

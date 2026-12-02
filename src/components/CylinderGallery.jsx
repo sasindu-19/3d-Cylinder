@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ChevronLeft, ChevronRight, ChevronDown, Play, Pause, Eye } from 'lucide-react';
+
+gsap.registerPlugin(ScrollTrigger);
 
 function createCurvedCardGeometry(width, height, radius, segments = 16) {
   const geom = new THREE.PlaneGeometry(width, height, segments, 1);
@@ -138,6 +142,83 @@ export default function CylinderGallery({ items, onSelectDish }) {
   useEffect(() => {
     autoSpinRef.current = autoSpin;
   }, [autoSpin]);
+
+  const scrollRevealRef = useRef({
+    scale: 0.62,
+    posY: -2.4,
+    rotX: -0.34,
+    introSpin: -1.15,
+  });
+
+  // GSAP ScrollTrigger choreography for 3D Cylinder entry
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.to(scrollRevealRef.current, {
+        scale: 1,
+        posY: -0.72,
+        rotX: 0,
+        introSpin: 0,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: stageRef.current,
+          start: 'top 90%',
+          end: 'top 18%',
+          scrub: 1.05,
+        },
+      });
+
+      gsap.from('.hero-word-left', {
+        x: -75,
+        opacity: 0,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: stageRef.current,
+          start: 'top 80%',
+          end: 'top 25%',
+          scrub: 0.9,
+        },
+      });
+
+      gsap.from('.hero-word-right', {
+        x: 75,
+        opacity: 0,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: stageRef.current,
+          start: 'top 80%',
+          end: 'top 25%',
+          scrub: 0.9,
+        },
+      });
+
+      gsap.from('.featured-card-wrapper', {
+        y: 55,
+        scale: 0.86,
+        opacity: 0,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: stageRef.current,
+          start: 'top 78%',
+          end: 'top 22%',
+          scrub: 1.0,
+        },
+      });
+
+      gsap.from('.hero-bottom-hud', {
+        y: 30,
+        opacity: 0,
+        duration: 0.7,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger: stageRef.current,
+          start: 'top 55%',
+          toggleActions: 'play none none reverse',
+        },
+      });
+    }, stageRef);
+
+    return () => ctx.revert();
+  }, []);
 
   const stepAngle = (Math.PI * 2) / items.length;
 
@@ -324,12 +405,16 @@ export default function CylinderGallery({ items, onSelectDish }) {
       animId = requestAnimationFrame(animate);
 
       const state = rotationRef.current;
+      const reveal = scrollRevealRef.current;
       if (autoSpinRef.current && !state.isDragging && !state.isHovered) {
         state.target -= 0.0018;
       }
 
       state.current += (state.target - state.current) * 0.1;
-      ringGroup.rotation.y = state.current;
+      ringGroup.rotation.y = state.current + reveal.introSpin;
+      ringGroup.rotation.x = reveal.rotX;
+      ringGroup.position.y = reveal.posY;
+      ringGroup.scale.setScalar(reveal.scale);
 
       // Determine front-most card & apply subtle lift
       let closestIdx = 0;
