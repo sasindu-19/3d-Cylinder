@@ -1,0 +1,112 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import Navbar from './components/Navbar';
+import HeroThree from './components/HeroThree';
+import CylinderGallery from './components/CylinderGallery';
+import { StorySection, MenuAndContactSections } from './components/Sections';
+import DishModal from './components/DishModal';
+import ReserveModal from './components/ReserveModal';
+import { RESTAURANT_ITEMS } from './data/restaurantItems';
+
+const THEME_ORDER = ['bistro', 'sky', 'midnight'];
+const SECTION_IDS = ['hero', 'story', 'gallery', 'menu', 'contact'];
+
+export default function App() {
+  const [activeSection, setActiveSection] = useState('hero');
+  const [selectedDish, setSelectedDish] = useState(null);
+  const [reserveOpen, setReserveOpen] = useState(false);
+  const [reserveDish, setReserveDish] = useState(null);
+  const [theme, setTheme] = useState('bistro');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setActiveSection(entry.target.id);
+          }
+        });
+      },
+      { rootMargin: '-40% 0px -45% 0px', threshold: 0.05 }
+    );
+
+    SECTION_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+
+    return () => observer.disconnect();
+  }, []);
+
+  const handleNavigate = useCallback((sectionId) => {
+    setActiveSection(sectionId);
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
+
+  const handleOpenReserve = (dish = null) => {
+    setReserveDish(dish);
+    setReserveOpen(true);
+  };
+
+  const handleCycleTheme = () => {
+    setTheme((prev) => {
+      const idx = THEME_ORDER.indexOf(prev);
+      return THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+    });
+  };
+
+  return (
+    <div className="app-shell">
+      <Navbar
+        activeSection={activeSection}
+        onNavigate={handleNavigate}
+        onOpenReserve={() => handleOpenReserve(null)}
+        theme={theme}
+        onCycleTheme={handleCycleTheme}
+      />
+
+      {/* 1. Modern Three.js Hero Section */}
+      <HeroThree
+        theme={theme}
+        onExploreGallery={() => handleNavigate('gallery')}
+        onOpenReserve={() => handleOpenReserve(null)}
+      />
+
+      {/* 2. Culinary Story Section */}
+      <StorySection
+        onOpenReserve={handleOpenReserve}
+        onExploreGallery={() => handleNavigate('gallery')}
+      />
+
+      {/* 3. Interactive 3D Cylinder Gallery (Middle of the Website) */}
+      <CylinderGallery
+        items={RESTAURANT_ITEMS}
+        onSelectDish={(dish) => setSelectedDish(dish)}
+      />
+
+      {/* 4. Signature Menu & Contact Sections */}
+      <MenuAndContactSections
+        items={RESTAURANT_ITEMS}
+        onSelectDish={(dish) => setSelectedDish(dish)}
+      />
+
+      <DishModal
+        dish={selectedDish}
+        onClose={() => setSelectedDish(null)}
+        onReserve={(dish) => handleOpenReserve(dish)}
+      />
+
+      <ReserveModal
+        isOpen={reserveOpen}
+        onClose={() => setReserveOpen(false)}
+        preselectedDish={reserveDish}
+      />
+    </div>
+  );
+}
